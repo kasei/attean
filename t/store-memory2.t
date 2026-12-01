@@ -7,6 +7,7 @@ use warnings;
 no warnings 'redefine';
 
 use Attean;
+use Attean::RDF;
 
 sub create_store {
 	my $self	= shift;
@@ -26,7 +27,7 @@ sub caching_sleep_time {
 with 'Test::Attean::QuadStore', 'Test::Attean::MutableQuadStore';
 run_me; # run these Test::Attean tests
 
-{
+subtest 'simple store use-case' => sub {
 	my $store	= Attean->get_store('Memory2')->new();
 	isa_ok($store, 'AtteanX::Store::Memory2');
 
@@ -81,6 +82,46 @@ run_me; # run these Test::Attean tests
 
 	$store->remove_quads(undef, [map { iri("http://example.org/p$_") } (1,3) ]);
 	is($store->size, 0);
-}
+};
+
+subtest 'index debug' => sub {
+	my $store	= Attean->get_store('Memory2')->new();
+	
+	my $s	= blank('x');
+	my $p	= iri('http://example.org/p1');
+	my $o	= literal(value => 'foo', language => 'en-US');
+	my $g	= iri('http://example.org/graph');
+	my $q	= quad($s, $p, $o, $g);
+	
+	$store->add_quad($q);
+	for my $v (0, 1) {
+		$store->add_quad(quad($s, $p, Attean::Literal->integer($v), $g));
+	}
+	
+	my $spog	= $store->spog->_debug($store->spog->trie, 0);
+	my $pogs	= $store->pogs->_debug($store->pogs->trie, 0);
+	is($spog, <<'END', 'SPOG debug serialization');
+- _:x
+  - http://example.org/p1
+    - "0"^^<http://www.w3.org/2001/XMLSchema#integer>
+      - http://example.org/graph
+    - "1"^^<http://www.w3.org/2001/XMLSchema#integer>
+      - http://example.org/graph
+    - "foo"@en-US
+      - http://example.org/graph
+END
+	is($pogs, <<'END', 'POGS debug serialization');
+- http://example.org/p1
+  - "0"^^<http://www.w3.org/2001/XMLSchema#integer>
+    - http://example.org/graph
+      - _:x
+  - "1"^^<http://www.w3.org/2001/XMLSchema#integer>
+    - http://example.org/graph
+      - _:x
+  - "foo"@en-US
+    - http://example.org/graph
+      - _:x
+END
+};
 
 done_testing();

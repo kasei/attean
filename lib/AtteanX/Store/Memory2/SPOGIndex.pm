@@ -32,7 +32,6 @@ use List::Util qw(first);
 use Scalar::Util qw(refaddr reftype blessed);
 use Math::Cartesian::Product;
 use List::Util qw(mesh);
-use Devel::STDERR::Indent qw/indent/;
 use namespace::clean;
 
 =head1 ATTRIBUTES
@@ -334,13 +333,23 @@ Prints a serialization of the trie to STDERR.
 sub debug {
 	my $self	= shift;
 	my $trie	= shift // $self->trie;
-	my $h		= indent;
+	my $s		= $self->_debug($trie, 0);
+	warn $s;
+}
+
+sub _debug {
+	my $self	= shift;
+	my $trie	= shift;
+	my $level	= shift;
+	my $indent	= '  ' x $level;
+	my $s		= '';
 	if (ref($trie) eq 'HASH') {
 		foreach my $k (sort keys %$trie) {
-			warn "- $k\n";
-			$self->debug($trie->{$k});
+			$s	.= "${indent}- $k\n";
+			$s	.= $self->_debug($trie->{$k}, 1+$level);
 		}
 	}
+	return $s;
 }
 
 }
