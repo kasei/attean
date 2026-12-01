@@ -122,6 +122,9 @@ lib/AtteanX/Serializer/TurtleTokens.pm
 lib/AtteanX/SPARQL/Constants.pm
 lib/AtteanX/SPARQL/Token.pm
 lib/AtteanX/Store/Memory.pm
+lib/AtteanX/Store/Memory2.pm
+lib/AtteanX/Store/Memory2/SPOGIndex.pm
+lib/AtteanX/Store/Memory.pm
 lib/AtteanX/Store/Simple.pm
 lib/AtteanX/Store/SimpleTripleStore.pm
 lib/Test/Attean/ETagCacheableQuadStore.pm
@@ -186,6 +189,7 @@ t/serializer.t
 t/simple-eval.t
 t/simple.t
 t/store-memory.t
+t/store-memory2.t
 t/store-simple.t
 t/store-simpletriple.t
 t/term-map.t
