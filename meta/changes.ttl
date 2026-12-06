@@ -36,12 +36,29 @@ my:project
 								my:v_0-026 , my:v_0-027 , my:v_0-028 , my:v_0-029 , my:v_0-030 ,
 								my:v_0-031 , my:v_0-032 , my:v_0-033 , my:v_0-034 , my:v_0-035 ,
 								my:v_0-036 , my:v_0-037 , my:v_0-038 , my:v_0-039 , my:v_0-040 ,
-								my:v_0-041 ;
+								my:v_0-041 , my:v_0-042 ;
 	.
+
+my:v_0-042
+	a					:Version ;
+	dc:issued			"2026-12-06"^^xsd:date ;
+	:revision			"0.042" ;
+	dcterms:replaces	my:v_0-041 ;
+	dcs:changeset [
+		dcs:item
+			[ a dcs:Addition ; rdfs:label "Add attean_explain tool." ],
+			[ a dcs:Update ; rdfs:label "Add Memory2 store implementation files to MANIFEST." ],
+			[ a dcs:Update ; rdfs:label "Remove dependency on Devel::STDERR::Indent." ],
+			[ a dcs:Update ; rdfs:label "Add trace_results attribute to Attean::SimpleQueryEvaluator." ],
+			[ a dcs:Update ; rdfs:label "Start tracking SPARQL tokens that produce each algebra expression." ],
+			[ a dcs:Update ; rdfs:label "Update GitHub workflow configuration." ]
+	]
+	.
+
 
 my:v_0-041
 	a					:Version ;
-	dc:issued			"2026-11-XX"^^xsd:date ;
+	dc:issued			"2026-11-21"^^xsd:date ;
 	:revision			"0.041" ;
 	dcterms:replaces	my:v_0-040 ;
 	dcs:changeset [

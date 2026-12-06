@@ -7,7 +7,7 @@ Attean::DatasetModel - RDF model that restricts the dataset of a sub-model
 
 =head1 VERSION
 
-This document describes Attean::DatasetModel version 0.041
+This document describes Attean::DatasetModel version 0.042
 
 =head1 SYNOPSIS
 
@@ -55,7 +55,7 @@ the dataset to that IRI object.
 
 =cut
 
-package Attean::DatasetModel 0.041 {
+package Attean::DatasetModel 0.042 {
 	use Moo;
 	use Scalar::Util qw(blessed reftype);
 	use Types::Standard qw(ConsumerOf HashRef);
@@ -197,7 +197,7 @@ Returns the number of quads in the dataset.
 	with 'Attean::API::Model';
 }
 
-package Attean::MutableDatasetModel 0.041 {
+package Attean::MutableDatasetModel 0.042 {
 	use Moo;
 	use Scalar::Util qw(blessed reftype);
 	use Types::Standard qw(ConsumerOf HashRef);
