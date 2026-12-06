@@ -12,4 +12,4 @@ xt/data
 xt/parser-turtle.t
 xt/dawg11
 xt/dawg-eval11.t
-
+xt-conformance/data
