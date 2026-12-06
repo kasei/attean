@@ -7,7 +7,7 @@ Attean::API::Expression - SPARQL expressions
 
 =head1 VERSION
 
-This document describes Attean::API::Expression version 0.041
+This document describes Attean::API::Expression version 0.042
 
 =head1 DESCRIPTION
 
@@ -63,9 +63,13 @@ Returns a string serialization of the expression object.
 
 =back
 
+=head1 METHODS
+
+=over 4
+
 =cut
 
-package Attean::API::Expression 0.041 {
+package Attean::API::Expression 0.042 {
 	use Types::Standard qw(Str ArrayRef Int);
 
 	use Moo::Role;
@@ -114,7 +118,7 @@ expression (e.g. L<Attean::Algebra::Filter>).
 	}
 }
 
-package Attean::API::UnaryExpression 0.041 {
+package Attean::API::UnaryExpression 0.042 {
 	use AtteanX::SPARQL::Constants;
 	use AtteanX::SPARQL::Token;
 
@@ -154,7 +158,7 @@ package Attean::API::UnaryExpression 0.041 {
 	}
 }
 
-package Attean::API::BinaryExpression 0.041 {
+package Attean::API::BinaryExpression 0.042 {
 	use AtteanX::SPARQL::Constants;
 	use AtteanX::SPARQL::Token;
 
@@ -203,7 +207,7 @@ package Attean::API::BinaryExpression 0.041 {
 	}
 }
 
-package Attean::API::NaryExpression 0.041 {
+package Attean::API::NaryExpression 0.042 {
 	use Moo::Role;
 	with 'Attean::API::Expression', 'Attean::API::QueryTree';
 	sub as_string {
@@ -223,7 +227,7 @@ package Attean::API::NaryExpression 0.041 {
 	}
 }
 
-package Attean::API::AggregateExpression 0.041 {
+package Attean::API::AggregateExpression 0.042 {
 	use Moo::Role;
 	requires 'operator';
 	requires 'scalar_vars';
@@ -248,6 +252,8 @@ package Attean::API::AggregateExpression 0.041 {
 1;
 
 __END__
+
+=back
 
 =head1 BUGS
 

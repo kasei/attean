@@ -7,7 +7,7 @@ Attean::API::Query - Utility package defining query-related roles
 
 =head1 VERSION
 
-This document describes Attean::API::Query version 0.041
+This document describes Attean::API::Query version 0.042
 
 =head1 SYNOPSIS
 
@@ -24,7 +24,7 @@ This is a utility package for defining query-related roles:
 
 =cut
 
-package Attean::API::DirectedAcyclicGraph 0.041 {
+package Attean::API::DirectedAcyclicGraph 0.042 {
 	use Scalar::Util qw(refaddr);
 	use Types::Standard qw(ArrayRef ConsumerOf);
 
@@ -149,7 +149,7 @@ package Attean::API::DirectedAcyclicGraph 0.041 {
 	}
 }
 
-package Attean::API::SPARQLSerializable 0.041 {
+package Attean::API::SPARQLSerializable 0.042 {
 	use AtteanX::SPARQL::Constants;
 	use AtteanX::SPARQL::Token;
 	use Encode qw(decode_utf8);
@@ -406,7 +406,7 @@ package Attean::API::SPARQLSerializable 0.041 {
 	}
 }
 
-package Attean::API::SPARQLQuerySerializable 0.041 {
+package Attean::API::SPARQLQuerySerializable 0.042 {
 	use Moo::Role;
 	use namespace::clean;
 	with 'Attean::API::SPARQLSerializable';
@@ -421,7 +421,7 @@ package Attean::API::SPARQLQuerySerializable 0.041 {
 
 =cut
 
-package Attean::API::Algebra 0.041 {
+package Attean::API::Algebra 0.042 {
 	use Moo::Role;
 	use Scalar::Util qw(blessed);
 	use Types::Standard qw(ArrayRef Int ConsumerOf);
@@ -433,13 +433,13 @@ package Attean::API::Algebra 0.041 {
 	requires 'in_scope_variables';			# variables that will be in-scope after this operation is evaluated
 	has tokens => (is => 'rw', isa => ArrayRef[Int], default => sub { [] }); # if this algebra came from the SPARQL parser, this links the algebra to a set of token numbers from the original query string
 	
-=item C<< add_tokens ( @token_ids ) >>
-
-Add a set of token IDs to this algebra to allow tracking the correspondence
-between the SPARQL syntax and the algebra expression.
-
-=cut
-
+# =item C<< add_tokens ( @token_ids ) >>
+# 
+# Add a set of token IDs to this algebra to allow tracking the correspondence
+# between the SPARQL syntax and the algebra expression.
+# 
+# =cut
+# 
 	sub add_tokens {
 		my $self	= shift;
 		foreach my $t (@_) {
@@ -525,7 +525,7 @@ between the SPARQL syntax and the algebra expression.
 
 =cut
 
-package Attean::API::QueryTree 0.041 {
+package Attean::API::QueryTree 0.042 {
 	use Moo::Role;
 	with 'Attean::API::DirectedAcyclicGraph';
 }
@@ -534,7 +534,7 @@ package Attean::API::QueryTree 0.041 {
 
 =cut
 
-package Attean::API::NullaryQueryTree 0.041 {
+package Attean::API::NullaryQueryTree 0.042 {
 	use Moo::Role;
 	sub arity { return 0 }
 	with 'Attean::API::QueryTree';
@@ -544,7 +544,7 @@ package Attean::API::NullaryQueryTree 0.041 {
 
 =cut
 
-package Attean::API::UnaryQueryTree 0.041 {
+package Attean::API::UnaryQueryTree 0.042 {
 	use Moo::Role;
 	sub arity { return 1 }
 	with 'Attean::API::QueryTree';
@@ -559,7 +559,7 @@ package Attean::API::UnaryQueryTree 0.041 {
 
 =cut
 
-package Attean::API::BinaryQueryTree 0.041 {
+package Attean::API::BinaryQueryTree 0.042 {
 	use Moo::Role;
 	sub arity { return 2 }
 	with 'Attean::API::QueryTree';
@@ -569,7 +569,7 @@ package Attean::API::BinaryQueryTree 0.041 {
 
 =cut
 
-package Attean::API::PropertyPath 0.041 {
+package Attean::API::PropertyPath 0.042 {
 	use Moo::Role;
 	with 'Attean::API::QueryTree';
 	requires 'as_string';
@@ -580,7 +580,7 @@ package Attean::API::PropertyPath 0.041 {
 
 =cut
 
-package Attean::API::UnaryPropertyPath 0.041 {
+package Attean::API::UnaryPropertyPath 0.042 {
 	use Types::Standard qw(ConsumerOf);
 
 	use Moo::Role;
@@ -610,7 +610,7 @@ package Attean::API::UnaryPropertyPath 0.041 {
 
 =cut
 
-package Attean::API::NaryPropertyPath 0.041 {
+package Attean::API::NaryPropertyPath 0.042 {
 	use Types::Standard qw(ArrayRef ConsumerOf);
 
 	use Moo::Role;
@@ -637,7 +637,7 @@ package Attean::API::NaryPropertyPath 0.041 {
 
 =cut
 
-package Attean::API::UnionScopeVariables 0.041 {
+package Attean::API::UnionScopeVariables 0.042 {
 	use Moo::Role;
 	sub in_scope_variables {
 		my $self	= shift;
@@ -653,7 +653,7 @@ package Attean::API::UnionScopeVariables 0.041 {
 
 =cut
 
-package Attean::API::IntersectionScopeVariables 0.041 {
+package Attean::API::IntersectionScopeVariables 0.042 {
 	use Moo::Role;
 	sub in_scope_variables {
 		my $self	= shift;

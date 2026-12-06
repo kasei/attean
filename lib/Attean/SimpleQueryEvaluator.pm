@@ -7,7 +7,7 @@ Attean::SimpleQueryEvaluator - Simple query evaluator
 
 =head1 VERSION
 
-This document describes Attean::SimpleQueryEvaluator version 0.041
+This document describes Attean::SimpleQueryEvaluator version 0.042
 
 =head1 SYNOPSIS
 
@@ -34,7 +34,7 @@ model, and returns a query result.
 use Attean::Algebra;
 use Attean::Expression;
 
-package Attean::SimpleQueryEvaluator 0.041 {
+package Attean::SimpleQueryEvaluator 0.042 {
 	use Moo;
 	use Encode qw(encode);
 	use Attean::RDF;
@@ -769,7 +769,7 @@ the SPARQL Protocol against the given endpoint.
 	}
 }
 
-package Attean::SimpleQueryEvaluator::ExpressionEvaluator 0.041 {
+package Attean::SimpleQueryEvaluator::ExpressionEvaluator 0.042 {
 	use Moo;
 	use Attean::RDF;
 	use Scalar::Util qw(blessed looks_like_number);
