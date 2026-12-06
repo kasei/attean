@@ -63,6 +63,10 @@ Returns a string serialization of the expression object.
 
 =back
 
+=head1 METHODS
+
+=over 4
+
 =cut
 
 package Attean::API::Expression 0.041 {
@@ -248,6 +252,8 @@ package Attean::API::AggregateExpression 0.041 {
 1;
 
 __END__
+
+=back
 
 =head1 BUGS
 
