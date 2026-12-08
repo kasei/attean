@@ -25,6 +25,8 @@ sub caching_sleep_time {
 }
 
 with 'Test::Attean::QuadStore', 'Test::Attean::MutableQuadStore';
+with 'Test::Attean::PositionalTermAccessingQuadStore';
+
 run_me; # run these Test::Attean tests
 
 subtest 'simple store use-case' => sub {

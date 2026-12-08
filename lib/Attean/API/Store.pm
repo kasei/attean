@@ -82,6 +82,15 @@ package Attean::API::TripleStore 0.042 {
 
 }
 
+package Attean::API::PositionalTermAccessingTripleStore {
+	use Moo::Role;
+	with 'Attean::API::TripleStore';
+	
+	requires 'uniq_subjects';
+	requires 'uniq_predicates';
+	requires 'uniq_objects';
+}
+
 package Attean::API::MutableTripleStore 0.042 {
 	use Moo::Role;
 	with 'Attean::API::TripleStore';
@@ -163,6 +172,16 @@ package Attean::API::QuadStore 0.042 {
 		my $self	= shift;
 		return $self->count_quads();
 	}
+}
+
+package Attean::API::PositionalTermAccessingQuadStore {
+	use Moo::Role;
+	with 'Attean::API::QuadStore';
+	
+	requires 'uniq_subjects';
+	requires 'uniq_predicates';
+	requires 'uniq_objects';
+	requires 'uniq_graphs';
 }
 
 package Attean::API::MutableQuadStore 0.042 {

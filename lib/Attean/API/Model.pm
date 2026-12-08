@@ -313,6 +313,13 @@ package Attean::API::Model 0.042 {
 				code	=> set_subname("${method}s", $code),
 				as		=> "${method}s"
 			});
+			Sub::Install::install_sub({
+				code	=> set_subname("uniq_${method}s", sub {
+					my $self	= shift;
+					return $code->($self)->uniq;
+				}),
+				as		=> "uniq_${method}s"
+			});
 		}
 	}
 	

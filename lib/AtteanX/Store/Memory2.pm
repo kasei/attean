@@ -39,6 +39,7 @@ use namespace::clean;
 
 with 'Attean::API::RDFStarStore';
 with 'Attean::API::MutableQuadStore';
+with 'Attean::API::PositionalTermAccessingQuadStore';
 with 'Attean::API::QuadStore';
 
 my @pos_names	= Attean::API::Quad->variables;
@@ -300,6 +301,70 @@ sub _count_quads {
 		$count++;
 	}
 	return $count;
+}
+
+sub uniq_subjects {
+	my $self	= shift;
+	if (my $spog = $self->spog) {
+		return $spog->head_values();
+	} else {
+		my %terms;
+		eval {
+			my $iter	= $self->spog->match();
+			while (my $q = $iter->next) {
+				my $t	= $q->subject;
+				$terms{ $t->as_string }	= $t;
+			}
+		};
+		warn $@ if ($@);
+		return Attean::ListIterator->new( values => [values %terms], item_type => 'Attean::API::Term' );
+	}
+}
+
+sub uniq_predicates {
+	my $self	= shift;
+	if (my $pogs = $self->pogs) {
+		return $pogs->head_values();
+	} else {
+		my %terms;
+		eval {
+			my $iter	= $self->spog->match();
+			while (my $q = $iter->next) {
+				my $t	= $q->predicate;
+				$terms{ $t->as_string }	= $t;
+			}
+		};
+		warn $@ if ($@);
+		return Attean::ListIterator->new( values => [values %terms], item_type => 'Attean::API::Term' );
+	}
+}
+
+sub uniq_objects {
+	my $self	= shift;
+	my $iter	= $self->get_quads();
+	my $nodes	= $iter->map(
+		sub { $_->object() },
+		'Attean::API::Term',
+	)->uniq;
+	return $nodes;
+}
+
+sub uniq_graphs {
+	my $self	= shift;
+	if (my $gpso = $self->gpso) {
+		return $gpso->head_values();
+	} else {
+		my %terms;
+		eval {
+			my $iter	= $self->spog->match();
+			while (my $q = $iter->next) {
+				my $t	= $q->graph;
+				$terms{ $t->as_string }	= $t;
+			}
+		};
+		warn $@ if ($@);
+		return Attean::ListIterator->new( values => [values %terms], item_type => 'Attean::API::Term' );
+	}
 }
 
 }

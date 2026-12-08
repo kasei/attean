@@ -121,6 +121,14 @@ Delegates to the underlying store if the store consumes Attean::API::CostPlanner
 		return;
 	}
 	
+	sub uniq_subjects {
+		my $self	= shift;
+		if ($self->store->does('Attean::API::PositionalTermAccessingQuadStore')) {
+			return $self->store->uniq_subjects();
+		}
+		return $self->SUPER::uniq_subjects();
+	}
+
 	with 'Attean::API::Model';
 	with 'Attean::API::CostPlanner';
 }
@@ -136,6 +144,14 @@ package Attean::MutableQuadModel 0.042 {
 		required => 1,
 		handles	=> [qw(size count_quads count_quads_estimate add_quad remove_quad get_graphs create_graph drop_graph clear_graph add_iter)],
 	);
+
+	sub uniq_subjects {
+		my $self	= shift;
+		if ($self->store->does('Attean::API::PositionalTermAccessingQuadStore')) {
+			return $self->store->uniq_subjects();
+		}
+		return $self->SUPER::uniq_subjects();
+	}
 
 	with 'Attean::API::MutableModel';
 }

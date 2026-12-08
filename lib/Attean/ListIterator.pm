@@ -110,6 +110,7 @@ fully consumed or until C<< reset >> is called.
 		return scalar(@{ $self->values }) - $self->current;
 	}
 	
+# 	with 'Attean::API::Iterator';
 	with 'Attean::API::RepeatableIterator';
 }
 

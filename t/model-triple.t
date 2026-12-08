@@ -9,6 +9,20 @@ use Attean;
 use Attean::RDF;
 use Type::Tiny::Role;
 
+sub create_model {
+	my %args	= @_;
+	my $graphs	= $args{graphs} // {};
+	my %stores;
+	foreach my $g (keys %$graphs) {
+		$stores{ $g }	= Attean->get_store('SimpleTripleStore')->new();
+		foreach my $t (@{ $graphs->{ $g } }) {
+			$stores{ $g }->add_triple($t);
+		}
+	}
+	my $model	= Attean::MutableTripleModel->new( stores => \%stores );
+	return $model;
+}
+
 subtest 'MutableTripleModel' => sub {
 	my $store	= Attean->get_store('SimpleTripleStore')->new();
 	isa_ok($store, 'AtteanX::Store::SimpleTripleStore');
@@ -231,6 +245,63 @@ END
 	ok($model->holds(triplepattern(iri('http://example.org/alice'), iri('http://xmlns.com/foaf/name'), variable('name'))), 'holds(triplepattern)');
 	ok($model->algebra_holds(bgp(triplepattern(iri('http://example.org/alice'), iri('http://xmlns.com/foaf/name'), variable('name')), triplepattern(iri('http://example.org/alice'), iri('http://xmlns.com/foaf/knows'), variable('friend'))), $graph), 'algebra_holds(bgp)');
 	ok(!$model->algebra_holds(bgp(triplepattern(iri('http://example.org/eve'), iri('http://xmlns.com/foaf/name'), variable('name')), triplepattern(iri('http://example.org/eve'), iri('http://xmlns.com/foaf/knows'), variable('friend'))), $graph), '!algebra_holds(bgp)');
+};
+
+sub term_accessing_test_graphs {
+	return {
+		'g'	=> [
+			triple(iri('s'), iri('p'), iri('o')),
+			triple(iri('x'), iri('y'), iri('z')),
+		],
+		'g2' => [
+			triple(iri('x'), iri('p2'), iri('z')),
+		]
+	};
+}
+
+subtest 'get subjects' => sub {
+	my $model	= create_model(graphs => term_accessing_test_graphs());
+	
+	my $iter	= $model->uniq_subjects;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 2, 'subject count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw's x']);
+};
+
+subtest 'get predicates' => sub {
+	my $model	= create_model(graphs => term_accessing_test_graphs());
+	
+	my $iter	= $model->uniq_predicates;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 3, 'predicate count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw'p p2 y']);
+};
+
+subtest 'get objects' => sub {
+	my $model	= create_model(graphs => term_accessing_test_graphs());
+	
+	my $iter	= $model->uniq_objects;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 2, 'object count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw'o z']);
+};
+
+
+subtest 'get graphs' => sub {
+	my $model	= create_model(graphs => term_accessing_test_graphs());
+	
+	my $iter	= $model->uniq_graphs;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 2, 'graph count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw'g g2']);
 };
 
 done_testing();

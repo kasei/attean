@@ -9,12 +9,21 @@ use Attean;
 use Attean::RDF;
 use Type::Tiny::Role;
 
+sub create_store {
+	my %args	= @_;
+	my $quads	= $args{quads} // [];
+	my $store	= Attean->get_store('Memory2')->new();
+	foreach my $q (@$quads) {
+		$store->add_quad($q);
+	}
+	return $store;
+}
+
 {
   my $model = Attean->temporary_model;
   isa_ok($model, 'Attean::QuadModel');
   does_ok($model, 'Attean::API::MutableModel');
 }
-
 
 {
 	my $store	= Attean->get_store('Memory')->new();
@@ -284,6 +293,61 @@ END
 	# algebra_holds calls will pass because AllAlgebrasHoldMemoryStore will override query planning to return TruePlan query plans
 	ok($model->algebra_holds(bgp(triplepattern(iri('http://example.org/alice'), iri('http://xmlns.com/foaf/name'), variable('name')), triplepattern(iri('http://example.org/alice'), iri('http://xmlns.com/foaf/knows'), variable('friend'))), $graph), 'algebra_holds(bgp)');
 	ok($model->algebra_holds(bgp(triplepattern(iri('http://example.org/eve'), iri('http://xmlns.com/foaf/name'), variable('name')), triplepattern(iri('http://example.org/eve'), iri('http://xmlns.com/foaf/knows'), variable('friend'))), $graph), '!algebra_holds(bgp)');
+};
+
+sub term_accessing_test_quads {
+	my $q1		= quad(iri('s'), iri('p'), iri('o'), iri('g'));
+	my $q2		= quad(iri('x'), iri('y'), iri('z'), iri('g'));
+	my $q3		= quad(iri('x'), iri('p2'), iri('z'), iri('g2'));
+	return ($q1, $q2, $q3);
+}
+
+subtest 'get subjects' => sub {
+	my $store	= create_store(quads => [term_accessing_test_quads()]);
+	my $model	= Attean::MutableQuadModel->new( store => $store );
+	
+	my $iter	= $model->uniq_subjects;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 2, 'subject count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw's x']);
+};
+
+subtest 'get predicates' => sub {
+	my $store	= create_store(quads => [term_accessing_test_quads()]);
+	my $model	= Attean::MutableQuadModel->new( store => $store );
+	
+	my $iter	= $model->uniq_predicates;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 3, 'predicate count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw'p p2 y']);
+};
+
+subtest 'get objects' => sub {
+	my $store	= create_store(quads => [term_accessing_test_quads()]);
+	my $model	= Attean::MutableQuadModel->new( store => $store );
+	
+	my $iter	= $model->uniq_objects;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 2, 'object count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw'o z']);
+};
+
+subtest 'get graphs' => sub {
+	my $store	= create_store(quads => [term_accessing_test_quads()]);
+	my $model	= Attean::MutableQuadModel->new( store => $store );
+	
+	my $iter	= $model->uniq_graphs;
+	ok($iter->does('Attean::API::TermIterator'));
+	my @elements	= $iter->elements;
+	is(scalar(@elements), 2, 'graph count');
+	my @values	= sort map { $_->value } @elements;
+	is_deeply(\@values, [qw'g g2']);
 };
 
 done_testing();

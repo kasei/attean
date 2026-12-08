@@ -284,7 +284,7 @@ sub remove_prefix {
 	%{ $trie }	= ();
 }
 
-=item C<< head_values ( [ $trie ] ) >>
+=item C<< head_values ( [ $trie, [ $pos ] ] ) >>
 
 Returns an L<Attean::API::Iterator> of L<Attean::API::Term> elements
 corresponding to the first element in index-order of each quad in the
@@ -297,12 +297,13 @@ values.
 sub head_values {
 	my $self	= shift;
 	my $trie	= shift // $self->trie;
+	my $pos		= shift // 0;
 	my @values;
 	foreach my $k (sort keys %$trie) {
 		my $t		= $trie->{$k};
 		my $q		= $self->get_first_quad($t);
 		my @terms	= $self->map_quad_to_index_order($q);
-		push(@values, $terms[0]);
+		push(@values, $terms[ $pos ]);
 	}
 	return Attean::ListIterator->new( values => \@values, item_type => 'Attean::API::Term' );
 }
