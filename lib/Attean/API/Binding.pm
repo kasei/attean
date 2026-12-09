@@ -750,7 +750,7 @@ package Attean::API::QuadPattern 0.042 {
 					$eq	= $term->matches($gterm);
 				} else {
 					$eq	= eval { $term->equals($gterm) };
-					warn $@ if ($@);
+# 					warn $@ if ($@);
 				}
 				return 0 unless ($eq);
 			}
