@@ -62,10 +62,12 @@ package Attean::ListIterator 0.042 {
 	
 	sub BUILD {
 		my $self	 = shift;
-		my $role	= $self->item_type;
-		foreach my $item (@{ $self->values }) {
-			if (Role::Tiny->is_role($role)) {
-				die "ListIterator item <$item> is not a $role" unless (blessed($item) and $item->does($role));
+		if ($ENV{ATTEAN_TYPECHECK}) {
+			my $role	= $self->item_type;
+			foreach my $item (@{ $self->values }) {
+				if (Role::Tiny->is_role($role)) {
+					die "ListIterator item <$item> is not a $role" unless (blessed($item) and $item->does($role));
+				}
 			}
 		}
 	}

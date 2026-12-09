@@ -83,10 +83,12 @@ Returns the iterator's next item, or undef upon reaching the end of iteration.
 		if (scalar(@items)) {
 			push(@$buffer, @items);
 		}
-		my $role	= $self->item_type;
-		if (Role::Tiny->is_role($role)) {
-			unless (blessed($item) and $item->does($role)) {
-				die "CodeIterator item is not a $role: $item";
+		if ($ENV{ATTEAN_TYPECHECK}) {
+			my $role	= $self->item_type;
+			if (Role::Tiny->is_role($role)) {
+				unless (blessed($item) and $item->does($role)) {
+					die "CodeIterator item is not a $role: $item";
+				}
 			}
 		}
 		return $item;

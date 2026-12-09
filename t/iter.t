@@ -176,7 +176,8 @@ use Types::Standard qw(Int);
 	is_deeply(\@elements, ['_:eve <http://xmlns.com/foaf/0.1/name> "Eve" .', '_:eve <http://xmlns.com/foaf/0.1/name> "Eve" <graph> .']);
 }
 
-{
+SKIP: {
+	skip "ATTEAN_TYPECHECK not set", 1 unless $ENV{ATTEAN_TYPECHECK};
 	note('CodeIterator[Triple] with non-Triple scalar items');
 	my $code	= sub {
 		return 'Hello';
@@ -185,8 +186,9 @@ use Types::Standard qw(Int);
 	dies_ok { $iter->next } 'expected failure';
 }
 
-{
+SKIP: {
 	note('CodeIterator[Triple] with non-Triple object items');
+	skip "ATTEAN_TYPECHECK not set", 1 unless $ENV{ATTEAN_TYPECHECK};
 	my $value	= 0;
 	my $code	= sub {
 		return Attean::Literal->integer(++$value);
