@@ -2082,6 +2082,9 @@ package Attean::Plan::ALPPath 0.042 {
 				if (my $node = $bind->value($name)) {
 					$_	= $node;
 				}
+			} elsif ($_->does('Attean::API::TriplePattern')) {
+				my $pat	= $_->apply_bindings($bind);
+				$_		= $pat->is_ground ? $pat->ground() : $pat;
 			}
 		}
 		
@@ -2189,6 +2192,9 @@ package Attean::Plan::ZeroOrOnePath 0.042 {
 				if (my $node = $bind->value($name)) {
 					$_	= $node;
 				}
+			} elsif ($_->does('Attean::API::TriplePattern')) {
+				my $pat	= $_->apply_bindings($bind);
+				$_		= $pat->is_ground ? $pat->ground() : $pat;
 			}
 		}
 
@@ -2206,7 +2212,7 @@ package Attean::Plan::ZeroOrOnePath 0.042 {
 			} elsif ($o_var) {
 				push(@extra, Attean::Result->new( bindings => { $object->value => $subject } ));
 			} else {
-				if (0 == $subject->compare($object)) {
+				if ($subject->equals($object)) {
 					push(@extra, Attean::Result->new( bindings => {} ));
 				}
 			}
