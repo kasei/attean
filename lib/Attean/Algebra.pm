@@ -796,7 +796,17 @@ package Attean::Algebra::Path 0.042 {
 
 	sub in_scope_variables {
 		my $self	= shift;
-		my @vars	= map { $_->value } grep { $_->does('Attean::API::Variable') } ($self->subject, $self->object);
+		my %vars;
+		for ($self->subject, $self->object) {
+			if ($_->does('Attean::API::Variable')) {
+				$vars{ $_->value }	= $_;
+			} elsif ($_->does('Attean::API::TriplePattern')) {
+				foreach my $v ($_->referenced_variables) {
+					$vars{ $v }	= 1;
+				}
+			}
+		}
+		my @vars	= keys %vars;
 		return Set::Scalar->new(@vars)->elements;
 	}
 
