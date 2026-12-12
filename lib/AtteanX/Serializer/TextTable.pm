@@ -125,6 +125,9 @@ L<IO::Handle> object C<< $fh >>.
 		my $self	= shift;
 		my $value	= shift;
 		return '' unless (blessed($value));
+		if ($value->does('Attean::API::TriplePattern')) {
+			return '<<( ' . join(' ', map { $self->_serialize_value($_) } $value->values) . ' )>>';
+		}
 		my $lex		= $value->value;
 		if ($value->does('Attean::API::IRI')) {
 			# this shortening to something like a prefixed name is a heuristic
