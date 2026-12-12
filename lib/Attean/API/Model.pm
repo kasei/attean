@@ -296,6 +296,7 @@ package Attean::API::Model 0.042 {
 		my @pos		= Attean::API::Quad->variables;
 		my %pos		= map { $pos[$_] => $_ } (0 .. $#pos);
 		for my $method (@pos) {
+			my $item_type	= ($method eq 'object') ? 'Attean::API::TermOrTriple' : 'Attean::API::Term';
 			my $code	= sub {
 				my $self	= shift;
 				my @nodes	= @_;
@@ -305,7 +306,7 @@ package Attean::API::Model 0.042 {
 				my $iter	= $self->get_quads(@nodes);
 				my $nodes	= $iter->map(
 					sub { $_->$method() },
-					'Attean::API::Term',
+					$item_type,
 				);
 				return $nodes;
 			};
@@ -363,7 +364,7 @@ This is equivalent to what a query would return for:
 		my $graph	= shift;
 		my $s		= $self->subjects(undef, undef, $graph);
 		my $o		= $self->objects(undef, undef, $graph);
-		my $union	= Attean::IteratorSequence->new( iterators => [$s, $o], item_type => 'Attean::API::Term' );
+		my $union	= Attean::IteratorSequence->new( iterators => [$s, $o], item_type => 'Attean::API::TermOrTriple' );
 		my %seen;
 		return $union->grep(sub {not($seen{shift->as_string}++)});
 	}
