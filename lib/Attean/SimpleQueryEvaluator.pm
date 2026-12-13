@@ -83,6 +83,13 @@ C<< $request_signer->sign( $request ) >>.
 	
 	has 'ground_blanks' => (is => 'rw', isa => Bool, default => 0);
 	
+	# Held only to reuse the planner's blank node rewriting (see `evaluate()`).
+	# It has to be an object, not the class, because the rewriting allocates
+	# fresh variable names from the planner's counter.
+	# TODO: the blank node rewriting logic should be refactored into shared code.
+	has '_blank_rewriter' => (is => 'lazy', isa => InstanceOf['Attean::QueryPlanner']);
+	sub _build__blank_rewriter { return Attean::QueryPlanner->new() }
+	
 	sub BUILD {
 		my $self	= shift;
 		# Ensure that the CT extensions are registered
@@ -131,6 +138,49 @@ supplied C<< $active_graph >>.
 		my $algebra			= shift;
 		my $active_graph	= shift || Carp::confess "No active-graph passed to Attean::SimpleQueryEvaluator->evaluate";
 		my %args			= @_;
+		
+		my @new_vars;
+		unless ($self->ground_blanks) {
+			# Rewrite blank nodes as fresh variables once, for the whole algebra tree,
+			# before evaluating any of it.
+			#
+			# The fresh variables are projected away again here, which is where the BGP
+			# branch does it when this pass has not run, so that they stay invisible to
+			# the caller even when the algebra has no Project of its own.
+			my $blanks		= {};
+			$algebra	= $self->_blank_rewriter->replace_blanks_with_variables($blanks, $algebra);
+			@new_vars	= map { $_->value } values %$blanks;
+		}
+		
+		my $iter	= $self->evaluate_subtree($algebra, $active_graph, %args);
+		# Only a result iterator has bindings to project away. ASK yields a boolean
+		# term and CONSTRUCT/DESCRIBE yield triples, neither of which has a
+		# project_complement method -- nor any way for a blank node variable to escape
+		# through it.
+		if (scalar(@new_vars) and $iter->item_type eq 'Attean::API::Result') {
+			return $iter->map(sub { shift->project_complement(@new_vars) });
+		} else {
+			return $iter;
+		}
+	}
+
+=item C<< evaluate_subtree( $algebra, $active_graph ) >>
+
+Same as C<< evaluate >>, but without the blank node rewriting that.
+This is called to recurse into a sub-tree of an algebra it is already
+being evaluated.
+
+Note that this is also the right entry point for an algebra that was built
+during evaluation, out of terms that came from the data: rewriting such an
+algebra would turn a blank node that is a data value into a variable.
+
+=cut
+
+	sub evaluate_subtree {
+		my $self			= shift;
+		my $algebra			= shift;
+		my $active_graph	= shift || Carp::confess "No active-graph passed to Attean::SimpleQueryEvaluator->evaluate_subtree";
+		my %args			= @_;
 		my $iter			= $self->_evaluate($algebra, $active_graph, %args);
 		$iter				= $self->_record_results($algebra, $iter);
 		return $iter;
@@ -139,7 +189,7 @@ supplied C<< $active_graph >>.
 	sub _evaluate {
 		my $self			= shift;
 		my $algebra			= shift;
-		my $active_graph	= shift || Carp::confess "No active-graph passed to Attean::SimpleQueryEvaluator->evaluate";
+		my $active_graph	= shift || Carp::confess "No active-graph passed to Attean::SimpleQueryEvaluator->_evaluate";
 		my %args			= @_;
 		
 		Carp::confess "No algebra passed for evaluation" unless ($algebra);
@@ -160,7 +210,7 @@ supplied C<< $active_graph >>.
 			}
 
 
-			return $self->evaluate( $algebra->child, $active_graph, %args ) ;
+			return $self->evaluate_subtree( $algebra->child, $active_graph, %args ) ;
 		} elsif ($algebra->isa('Attean::Algebra::BGP')) {
 			my @triples	= @{ $algebra->triples };
 			if (scalar(@triples) == 0) {
@@ -181,7 +231,7 @@ supplied C<< $active_graph >>.
 			}
 		} elsif ($algebra->isa('Attean::Algebra::Distinct') or $algebra->isa('Attean::Algebra::Reduced')) {
 			my %seen;
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			return $iter->grep(sub {
 				my $r	= shift;
 				my $str	= $r->as_string;
@@ -200,7 +250,7 @@ supplied C<< $active_graph >>.
 				unshift(@extends, $var);
 				($child)			= @{ $child->children };
 			}
-			return $self->evaluate( $child, $active_graph, %args ) ->map(sub {
+			return $self->evaluate_subtree( $child, $active_graph, %args ) ->map(sub {
 				my $r	= shift;
 				my %extension;
 				my %row_cache;
@@ -229,7 +279,7 @@ supplied C<< $active_graph >>.
 			}
 
 			my ($child)			= @{ $algebra->children };
-			my $iter				= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter				= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			my @results;
 			while (my $r = $iter->next) {
 				my %extension;
@@ -293,7 +343,7 @@ supplied C<< $active_graph >>.
 		} elsif ($algebra->isa('Attean::Algebra::Filter')) {
 			# TODO: Merge adjacent filter evaluation so that they can share a row_cache hash (as is done for Extend above)
 			my $expr	= $algebra->expression;
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			return $iter->grep(sub {
 				my $t	= $expr_eval->evaluate_expression( $expr, shift, $active_graph, {} );
 # 				if ($@) { warn "Filter evaluation: $@\n" };
@@ -301,7 +351,7 @@ supplied C<< $active_graph >>.
 			});
 		} elsif ($algebra->isa('Attean::Algebra::OrderBy')) {
 			local($Attean::API::Binding::ALLOW_IRI_COMPARISON)	= 1;
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			my @rows	= $iter->elements;
 			my @cmps	= @{ $algebra->comparators };
 			my @exprs	= map { $_->expression } @cmps;
@@ -347,7 +397,7 @@ supplied C<< $active_graph >>.
 					# graph does not exist in the dataset
 					return Attean::ListIterator->new(variables => [], values => [], item_type => 'Attean::API::Result');
 				}
-				return $self->evaluate( $child, $graph, %args );
+				return $self->evaluate_subtree( $child, $graph, %args );
 			}
 			
 			my @iters;
@@ -355,7 +405,7 @@ supplied C<< $active_graph >>.
 			while (my $g = shift(@graphs)) {
 				next if ($g->value eq $self->default_graph->value);
 				my $gr	= Attean::Result->new( bindings => { $graph->value => $g } );
-				my $iter	= $self->evaluate( $child, $g, %args ) ->map(sub { if (my $result = shift->join($gr)) { return $result } else { return } });
+				my $iter	= $self->evaluate_subtree( $child, $g, %args ) ->map(sub { if (my $result = shift->join($gr)) { return $result } else { return } });
 				foreach my $v (@{ $iter->variables }) {
 					$vars{$v}++;
 				}
@@ -364,7 +414,7 @@ supplied C<< $active_graph >>.
 			return Attean::IteratorSequence->new( variables => [keys %vars], iterators => \@iters, item_type => 'Attean::API::Result' );
 		} elsif ($algebra->isa('Attean::Algebra::Group')) {
 			my @groupby	= @{ $algebra->groupby };
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			my %groups;
 			while (my $r = $iter->next) {
 				my %vars;
@@ -402,11 +452,11 @@ supplied C<< $active_graph >>.
 			}
 			return Attean::ListIterator->new(variables => [keys %vars], values => \@results, item_type => 'Attean::API::Result');
 		} elsif ($algebra->isa('Attean::Algebra::Join')) {
-			my ($lhs, $rhs)	= map { $self->evaluate( $_, $active_graph, %args )  } @children;
+			my ($lhs, $rhs)	= map { $self->evaluate_subtree( $_, $active_graph, %args )  } @children;
 			return $lhs->join($rhs);
 		} elsif ($algebra->isa('Attean::Algebra::LeftJoin')) {
 			my $expr	= $algebra->expression;
-			my ($lhs_iter, $rhs_iter)	= map { $self->evaluate( $_, $active_graph, %args )  } @children;
+			my ($lhs_iter, $rhs_iter)	= map { $self->evaluate_subtree( $_, $active_graph, %args )  } @children;
 			my @rhs		= $rhs_iter->elements;
 			my @results;
 			my %vars	= map { $_ => 1 } (@{ $lhs_iter->variables }, @{ $rhs_iter->variables });
@@ -424,7 +474,7 @@ supplied C<< $active_graph >>.
 			}
 			return Attean::ListIterator->new( variables => [keys %vars], values => \@results, item_type => 'Attean::API::Result');
 		} elsif ($algebra->isa('Attean::Algebra::Minus')) {
-			my ($lhsi, $rhs)	= map { $self->evaluate( $_, $active_graph, %args )  } @children;
+			my ($lhsi, $rhs)	= map { $self->evaluate_subtree( $_, $active_graph, %args )  } @children;
 			my @rhs				= $rhs->elements;
 			my @results;
 			while (my $lhs = $lhsi->next) {
@@ -463,14 +513,23 @@ supplied C<< $active_graph >>.
 			my @children	= @{ $path->children };
 			my ($child)		= $children[0];
 			
+			# A ground triple term parses to an Attean::TriplePattern, which does not
+			# do Attean::API::TermOrTriple. Turn it into a Triple so that the path
+			# dispatch below recognizes it as a term.
+			foreach ($s, $o) {
+				if ($_->does('Attean::API::TriplePattern') and $_->is_ground) {
+					$_	= $_->ground();
+				}
+			}
+			
 			return $self->model->get_bindings( $s, $path->predicate, $o, $active_graph ) if ($path->isa('Attean::Algebra::PredicatePath'));
 			if ($path->isa('Attean::Algebra::InversePath')) {
 				my $path	= Attean::Algebra::Path->new( subject => $o, path => $child, object => $s );
-				return $self->evaluate( $path, $active_graph, %args ) ;
+				return $self->evaluate_subtree( $path, $active_graph, %args ) ;
 			} elsif ($path->isa('Attean::Algebra::AlternativePath')) {
 				my @children	= @{ $path->children };
 				my @algebras	= map { Attean::Algebra::Path->new( subject => $s, path => $_, object => $o ) } @children;
-				my @iters		= map { $self->evaluate( $_, $active_graph, %args )  } @algebras;
+				my @iters		= map { $self->evaluate_subtree( $_, $active_graph, %args )  } @algebras;
 				return Attean::IteratorSequence->new( iterators => \@iters, item_type => $iters[0]->item_type, variables => [$algebra->in_scope_variables] );
 			} elsif ($path->isa('Attean::Algebra::NegatedPropertySet')) {
 				my $preds	= $path->predicates;
@@ -484,7 +543,7 @@ supplied C<< $active_graph >>.
 					my $alt			= Attean::Algebra::AlternativePath->new( children => [ $nps_fwd, $inv ] );
 					my $pp			= scalar(@$preds) ? $alt : $inv;
 					my $path		= Attean::Algebra::Path->new( path => $pp, subject => $s, object => $o );
-					return $self->evaluate( $path, $active_graph, %args ) ;
+					return $self->evaluate_subtree( $path, $active_graph, %args ) ;
 				} else {
 					my $filter_fwd	= $self->model->get_quads($s, undef, $o, $active_graph)->grep(sub {
 						my $q	= shift;
@@ -504,7 +563,7 @@ supplied C<< $active_graph >>.
 			} elsif ($path->isa('Attean::Algebra::SequencePath')) {
 				if (scalar(@children) == 1) {
 					my $path	= Attean::Algebra::Path->new( subject => $s, path => $children[0], object => $o );
-					return $self->evaluate( $path, $active_graph, %args ) ;
+					return $self->evaluate_subtree( $path, $active_graph, %args ) ;
 				} else {
 					my @paths;
 					my $first		= shift(@children);
@@ -523,10 +582,18 @@ supplied C<< $active_graph >>.
 						my ($l, $r)	= splice(@paths, 0, 2);
 						unshift(@paths, Attean::Algebra::Join->new( children => [$l, $r] ));
 					}
-					return $self->evaluate(shift(@paths), $active_graph)->map(sub { shift->project_complement(@new_vars) });
+					return $self->evaluate_subtree(shift(@paths), $active_graph)->map(sub { shift->project_complement(@new_vars) });
 				}
 			} elsif ($path->isa('Attean::Algebra::ZeroOrMorePath') or $path->isa('Attean::Algebra::OneOrMorePath')) {
-				if ($s->does('Attean::API::TermOrTriple') and $o->does('Attean::API::Variable')) {
+				# A non-ground triple term pattern endpoint binds its variables,
+				# so it acts as an unbound endpoint here (a ground one was turned
+				# into a term above). Its bindings come from unifying it with each
+				# term the path reaches, rather than from a single variable name.
+				my $s_tt	= ($s->does('Attean::API::TriplePattern') and not($s->is_ground));
+				my $o_tt	= ($o->does('Attean::API::TriplePattern') and not($o->is_ground));
+				my $s_var	= ($s->does('Attean::API::Variable') or $s_tt);
+				my $o_var	= ($o->does('Attean::API::Variable') or $o_tt);
+				if ($s->does('Attean::API::TermOrTriple') and $o_var) {
 					my $v	= {};
 					if ($path->isa('Attean::Algebra::ZeroOrMorePath')) {
 						$self->_ALP($active_graph, $s, $child, $v, %args);
@@ -536,26 +603,48 @@ supplied C<< $active_graph >>.
 							$self->_ALP($active_graph, $n, $child, $v, %args);
 						}
 					}
-					my @results	= map { Attean::Result->new( bindings => { $o->value => $_ } ) } (values %$v);
-					return Attean::ListIterator->new(variables => [$o->value], values => \@results, item_type => 'Attean::API::Result');
-				} elsif ($s->does('Attean::API::Variable') and $o->does('Attean::API::Variable')) {
+					my @results;
+					foreach my $term (values %$v) {
+						unless ($o_tt) {
+							push(@results, Attean::Result->new( bindings => { $o->value => $term } ));
+							next;
+						}
+						# keep only the reachable terms that match the pattern (`matches`
+						# returns false for anything that is not a triple)
+						next unless ($o->matches($term));
+						my $r	= $o->unify($term);
+						push(@results, $r) if ($r);
+					}
+					my @vars	= $o_tt ? $o->referenced_variables : ($o->value);
+					return Attean::ListIterator->new(variables => \@vars, values => \@results, item_type => 'Attean::API::Result');
+				} elsif ($s_var and $o_var) {
 					my $nodes	= $self->model->graph_nodes( $active_graph );
 					my @results;
 					while (my $t = $nodes->next) {
-						my $tr		= Attean::Result->new( bindings => { $s->value => $t } );
+						my $tr;
+						if ($s_tt) {
+							next unless ($s->matches($t));
+							$tr	= $s->unify($t);
+							next unless ($tr);
+						} else {
+							$tr	= Attean::Result->new( bindings => { $s->value => $t } );
+						}
 						my $p		= Attean::Algebra::Path->new( subject => $t, path => $path, object => $o );
-						my $iter	= $self->evaluate( $p, $active_graph, %args ) ;
+						my $iter	= $self->evaluate_subtree( $p, $active_graph, %args ) ;
 						while (my $r = $iter->next) {
-							push(@results, $r->join($tr));
+							# the join can fail when the subject and object patterns
+							# share a variable that they bind to different terms
+							my $j	= $r->join($tr);
+							push(@results, $j) if ($j);
 						}
 					}
-					my %vars	= map { $_ => 1 } ($s->value, $o->value);
+					my %vars	= map { $_ => 1 } ($s_tt ? $s->referenced_variables : $s->value), ($o_tt ? $o->referenced_variables : $o->value);
 					return Attean::ListIterator->new(variables => [keys %vars], values => \@results, item_type => 'Attean::API::Result');
-				} elsif ($s->does('Attean::API::Variable') and $o->does('Attean::API::TermOrTriple')) {
+				} elsif ($s_var and $o->does('Attean::API::TermOrTriple')) {
 					my $pclass	= ref($path);
 					my $pp		= $pclass->new( children => [ Attean::Algebra::InversePath->new( children => [$child] ) ] );
 					my $p		= Attean::Algebra::Path->new( subject => $o, path => $pp, object => $s );
-					return $self->evaluate( $p, $active_graph, %args ) ;
+					return $self->evaluate_subtree( $p, $active_graph, %args ) ;
 				} else { # Term ZeroOrMorePath(path) Term
 					my $v	= {};
 					$self->_ALP($active_graph, $s, $child, $v, %args);
@@ -570,7 +659,7 @@ supplied C<< $active_graph >>.
 				my $path	= Attean::Algebra::Path->new( subject => $s, path => $child, object => $o );
 				my @iters;
 				my %seen;
-				push(@iters, $self->evaluate( $path, $active_graph, %args ) ->grep(sub { return not($seen{shift->as_string}++); }));
+				push(@iters, $self->evaluate_subtree( $path, $active_graph, %args ) ->grep(sub { return not($seen{shift->as_string}++); }));
 				push(@iters, $self->_zeroLengthPath($s, $o, $active_graph));
 				my %vars;
 				foreach my $iter (@iters) {
@@ -580,7 +669,7 @@ supplied C<< $active_graph >>.
 			}
 			die "Unimplemented path type: $path";
 		} elsif ($algebra->isa('Attean::Algebra::Project')) {
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			my @vars	= map { $_->value } @{ $algebra->variables };
 			return $iter->map(sub {
 				my $r	= shift;
@@ -588,23 +677,23 @@ supplied C<< $active_graph >>.
 				return Attean::Result->new( bindings => $b );
 			}, undef, variables => \@vars); #->debug('Project result');
 		} elsif ($algebra->isa('Attean::Algebra::Slice')) {
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			$iter		= $iter->offset($algebra->offset) if ($algebra->offset > 0);
 			$iter		= $iter->limit($algebra->limit) if ($algebra->limit >= 0);
 			return $iter;
 		} elsif ($algebra->isa('Attean::Algebra::Union')) {
-			my ($lhs, $rhs)	= map { $self->evaluate( $_, $active_graph, %args )  } @children;
+			my ($lhs, $rhs)	= map { $self->evaluate_subtree( $_, $active_graph, %args )  } @children;
 			return Attean::IteratorSequence->new(
 				iterators => [$lhs, $rhs],
 				item_type => 'Attean::API::Result',
 				variables => [$algebra->in_scope_variables]
 			);
 		} elsif ($algebra->isa('Attean::Algebra::Ask')) {
-			my $iter	= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter	= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			my $result	= $iter->next;
 			return Attean::ListIterator->new(values => [$result ? Attean::Literal->true : Attean::Literal->false], item_type => 'Attean::API::Term');
 		} elsif ($algebra->isa('Attean::Algebra::Construct')) {
-			my $iter		= $self->evaluate( $child, $active_graph, %args ) ;
+			my $iter		= $self->evaluate_subtree( $child, $active_graph, %args ) ;
 			my $patterns	= $algebra->triples;
 			my %seen;
 			return Attean::CodeIterator->new(
@@ -671,10 +760,16 @@ appended to C<< @new_vars >> as it is created.
 					push(@values, $blanks->{$v->value});
 				} elsif ($v->does('Attean::API::TriplePattern')) {
 					my $tt	= [$v];
-					# The replace_blanks_with_variables logic probably belongs somewhere more appropriate
+					# The replace_blanks_with_variables_in_triples logic probably belongs somewhere more appropriate
 					# for shared use between the planner and this evaluator, but for now we just call into
 					# the planner.
-					my $changed	= Attean::QueryPlanner->replace_blanks_with_variables_in_triples($blanks, $tt);
+					my %before	= %$blanks;
+					my $changed	= $self->_blank_rewriter->replace_blanks_with_variables_in_triples($blanks, $tt);
+					# Record the variables that were created for blank nodes nested inside the
+					# triple term, so that they are projected away with the rest.
+					foreach my $id (grep { not exists $before{$_} } keys %$blanks) {
+						push(@$new_vars, $blanks->{$id}->value);
+					}
 					push(@values, $tt->[0]);
 				} else {
 					push(@values, $v);
@@ -709,7 +804,7 @@ appended to C<< @new_vars >> as it is created.
 		my $path	= shift;
 		my %args	= @_;
 		my $pp		= Attean::Algebra::Path->new( subject => $term, path => $path, object => variable('o') );
-		my $iter	= $self->evaluate( $pp, $graph, %args ) ;
+		my $iter	= $self->evaluate_subtree( $pp, $graph, %args ) ;
 		my $terms	= $iter->map(sub { shift->value('o') }, 'Attean::API::TermOrTriple');
 		my %seen;
 		return $terms->grep(sub { not $seen{ shift->as_string }++ });
@@ -804,12 +899,23 @@ package Attean::SimpleQueryEvaluator::ExpressionEvaluator 0.042 {
 		my $false	= Attean::Literal->false;
 		if ($expr->isa('Attean::ExistsExpression')) {
 			my $pattern		= $expr->pattern;
+			
+			# An EXISTS pattern hangs off an expression rather than off the algebra's
+			# children, so the blank node rewriting that evaluate() does over the algebra
+			# tree never reaches it. Rewrite it here instead, once, rather than once per
+			# row below. As in the planner, the pattern gets a map of its own, since a
+			# blank node label cannot be shared between an EXISTS pattern and the query
+			# around it.
+			unless ($self->evaluator->ground_blanks) {
+				$pattern	= $self->evaluator->_blank_rewriter->replace_blanks_with_variables({}, $pattern);
+			}
+			
 			return sub {
 				my $r			= shift;
 				my $table		= Attean::Algebra::Table->new( variables => [map { variable($_) } $r->variables], rows => [$r] );
 				my $join		= Attean::Algebra::Join->new( children => [$table, $pattern] );
 				# TODO: substitute variables at top-level of EXISTS pattern
-				my $iter	= $self->evaluator->evaluate($join, $active_graph);
+				my $iter	= $self->evaluator->evaluate_subtree($join, $active_graph);
 				return ($iter->next) ? $true : $false;
 			};
 		} elsif ($expr->isa('Attean::ValueExpression')) {
