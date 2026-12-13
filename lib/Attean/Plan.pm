@@ -2088,20 +2088,45 @@ package Attean::Plan::ALPPath 0.042 {
 			}
 		}
 		
-		my $s_var	= $subject->does('Attean::API::Variable');
-		my $o_var	= $object->does('Attean::API::Variable');
+		my $s_triple	= ($subject->does('Attean::API::TriplePattern') and not($subject->is_ground));
+		my $o_triple	= ($object->does('Attean::API::TriplePattern') and not($object->is_ground));
+		my $s_var	= ($subject->does('Attean::API::Variable') or $s_triple);
+		my $o_var	= ($object->does('Attean::API::Variable') or $o_triple);
 		if ($s_var and $o_var) {
 			return sub {
 				my $nodes	= $model->graph_nodes($graph);
 				my @rows;
 				while (my $n = $nodes->next) {
 					my %seen;
+					my $subj_unification;
+					if ($s_triple) {
+						unless ($subject->matches($n)) {
+							# subject is a triple term pattern, but the graph node doesn't match it
+							next;
+						}
+						$subj_unification	= $subject->unify($n);
+					} else {
+						$subj_unification	= Attean::Result->new( bindings => {
+							$subject->value => $n,
+						} );
+					}
 					alp($model, $graph, $skip, $n, $path, \%seen, $start, $end, $bind);
 					foreach my $term (values %seen) {
-						my $b	= Attean::Result->new( bindings => {
-							$subject->value => $n,
-							$object->value => $term,
-						} );
+						my $b;
+						if ($o_triple) {
+							unless ($object->matches($term)) {
+								# object is a triple term pattern, but the graph node doesn't match it
+								next;
+							}
+							$b	= $object->unify($term);
+							next unless ($b);
+						} else {
+							$b	= Attean::Result->new( bindings => {
+								$object->value => $term,
+							} );
+						}
+						$b	= $b->join($subj_unification) if ($subj_unification);
+						next unless ($b);
 						push(@rows, $b);
 					}
 				}
@@ -2115,7 +2140,23 @@ package Attean::Plan::ALPPath 0.042 {
 			return sub {
 				my %seen;
 				alp($model, $graph, $skip, $subject, $path, \%seen, $start, $end, $bind);
-				my @rows	= map { Attean::Result->new( bindings => { $object->value => $_ } ) } (values %seen);
+				my @rows;
+				foreach my $term (values %seen) {
+					my $b;
+					if ($o_triple) {
+						unless ($object->matches($term)) {
+							# object is a triple term pattern, but the graph node doesn't match it
+							next;
+						}
+						$b	= $object->unify($term);
+						next unless ($b);
+					} else {
+						$b	= Attean::Result->new( bindings => {
+							$object->value => $term,
+						} );
+					}
+					push(@rows, $b);
+				}
 				return Attean::ListIterator->new(
 					item_type => 'Attean::API::Result',
 					variables => $iter_variables,
