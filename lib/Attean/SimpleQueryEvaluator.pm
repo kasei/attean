@@ -674,7 +674,7 @@ appended to C<< @new_vars >> as it is created.
 					# The replace_blanks_with_variables logic probably belongs somewhere more appropriate
 					# for shared use between the planner and this evaluator, but for now we just call into
 					# the planner.
-					my $changed	= Attean::QueryPlanner->replace_blanks_with_variables($blanks, $tt);
+					my $changed	= Attean::QueryPlanner->replace_blanks_with_variables_in_triples($blanks, $tt);
 					push(@values, $tt->[0]);
 				} else {
 					push(@values, $v);
@@ -710,7 +710,7 @@ appended to C<< @new_vars >> as it is created.
 		my %args	= @_;
 		my $pp		= Attean::Algebra::Path->new( subject => $term, path => $path, object => variable('o') );
 		my $iter	= $self->evaluate( $pp, $graph, %args ) ;
-		my $terms	= $iter->map(sub { shift->value('o') }, 'Attean::API::Term');
+		my $terms	= $iter->map(sub { shift->value('o') }, 'Attean::API::TermOrTriple');
 		my %seen;
 		return $terms->grep(sub { not $seen{ shift->as_string }++ });
 	}
