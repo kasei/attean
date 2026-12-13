@@ -45,7 +45,7 @@ package Attean::QueryPlanner 0.042 {
 	use Moo;
 	use Encode qw(encode);
 	use Attean::RDF;
-	use Scalar::Util qw(blessed reftype);
+	use Scalar::Util qw(blessed reftype refaddr);
 	use List::Util qw(reduce);
 	use List::Util qw(all any);
 	use Types::Standard qw(Int Bool ConsumerOf InstanceOf);
@@ -112,6 +112,18 @@ the supplied C<< $active_graph >>.
 		my $default_graphs	= shift;
 		my %args			= @_;
 		
+		if ($algebra and not exists $args{blanks}) {
+			# Rewrite blank nodes as fresh variables once, for the whole algebra
+			# before any planning happens. This is done once before planning to
+			# allow blank nodes to be shared between BGPs and property paths.
+			#
+			# The map is passed down through %args so that recursive calls do not
+			# repeat the pass.
+			my $blanks	= {};
+			$algebra	= $self->replace_blanks_with_variables($blanks, $algebra);
+			$args{blanks}	= $blanks;
+		}
+		
 		if ($model->does('Attean::API::CostPlanner')) {
 			my @plans	= $model->plans_for_algebra($algebra, $self, $active_graphs, $default_graphs, %args);
 			if (@plans) {
@@ -152,8 +164,6 @@ the supplied C<< $active_graph >>.
 		} elsif ($algebra->isa('Attean::Algebra::BGP')) {
 			my $triples	= $algebra->triples;
 			my @triples	= @$triples;
-			my %blanks;
-			$self->replace_blanks_with_variables(\%blanks, \@triples);
 			my $bgp		= Attean::Algebra::BGP->new( triples => \@triples );
 			my @plans	= $self->bgp_join_plans($bgp, $model, $active_graphs, $default_graphs, $interesting, map {
 				[$self->access_plans($model, $active_graphs, $_)]
@@ -656,45 +666,122 @@ the supplied C<< $active_graph >>.
 		die "Unimplemented algebra evaluation for: " . $algebra->as_string;
 	}
 	
-=item C<< replace_blanks_with_variables ( \%blanks, \@triples ) >>
+=item C<< replace_blanks_with_variables ( \%blanks, $algebra ) >>
 
-For each of the triples in the supplied arrayref, replace (in-place) any
-blank nodes with fresh variables, using C<%blanks> as a cache of blank node
-label to variable mappings.
+Returns a copy of C<< $algebra >> in which every blank node appearing in a
+query pattern has been replaced by a fresh variable, using C<%blanks> as a
+cache of blank node label to variable mappings.
+
+Because a single C<%blanks> map is used for the whole tree, a blank node label
+that is shared between two algebra nodes (as occurs in a triple term pattern
+like `<< ?s ?p ?o >> :q+ ?z .` resulting in a shared reifier bnode between a
+Path and a BGP) maps to the same variable in both of them.
+
+The returned tree shares structure with C<< $algebra >>: any node whose
+subtree contains no blank node is returned as-is, and C<< $algebra >> itself
+is never modified.
+
+Note that blank nodes in a CONSTRUCT or INSERT template are I<not> rewritten:
+those are template blank nodes rather than query variables. They live in the
+C<triples>/C<insert>/C<delete> attributes of
+L<Attean::Algebra::Construct> and L<Attean::Algebra::Modify>, not in those
+nodes' C<children>, so the recursion here does not reach them.
 
 =cut
 
 	sub replace_blanks_with_variables {
 		my $self	= shift;
 		my $blanks	= shift;
+		my $algebra	= shift;
+		
+		return unless ($algebra);
+		if ($algebra->isa('Attean::Algebra::BGP')) {
+			my @triples	= @{ $algebra->triples };
+			if ($self->replace_blanks_with_variables_in_triples($blanks, \@triples)) {
+				return Attean::Algebra::BGP->new( triples => \@triples );
+			}
+			return $algebra;
+		} elsif ($algebra->isa('Attean::Algebra::Path')) {
+			# NOTE: a Path is a NullaryQueryTree; its property path lives in the
+			# `path` tree attribute, not in children, and cannot contain a blank node.
+			my ($s, $o)	= ($algebra->subject, $algebra->object);
+			my $new_s	= $self->replace_blanks_in_node($blanks, $s);
+			my $new_o	= $self->replace_blanks_in_node($blanks, $o);
+			if (refaddr($new_s) != refaddr($s) or refaddr($new_o) != refaddr($o)) {
+				return Attean::Algebra::Path->new( subject => $new_s, path => $algebra->path, object => $new_o );
+			}
+			return $algebra;
+		}
+		
+		my $children	= $algebra->children;
+		my @children	= map { $self->replace_blanks_with_variables($blanks, $_) } @$children;
+		my $changed		= 0;
+		foreach my $i (0 .. $#children) {
+			$changed++ unless (refaddr($children[$i]) == refaddr($children->[$i]));
+		}
+		return $algebra unless ($changed);
+		
+		my $new_algebra	= bless({ %$algebra }, ref($algebra));
+		$new_algebra->{children}	= \@children;
+		return $new_algebra;
+	}
+
+=item C<< replace_blanks_in_node ( \%blanks, $node ) >>
+
+Returns the replacement for C<< $node >> with blank nodes replaced per the
+mapping in C<< %blanks >>. If C<< $node >> is an C<< Attean::API::Blank >>
+and is not in C<< %blanks >>, a fresh variable is created, populated in
+C<< %blanks >>, and returned. If C<< $node >> is a C<< Attean::API::TriplePattern >>,
+the nodes of the pattern are recursively replaced.
+
+=cut
+
+	sub replace_blanks_in_node {
+		my $self	= shift;
+		my $blanks	= shift;
+		my $node	= shift;
+		if ($node->does('Attean::API::Blank')) {
+			my $id	= $node->value;
+			unless (exists $blanks->{$id}) {
+				$blanks->{$id}	= Attean::Variable->new(value => $self->new_temporary('blank'));
+			}
+			return $blanks->{$id};
+		} elsif ($node->does('Attean::API::TriplePattern')) {
+			my @values	= $node->values;
+			my $changed	= 0;
+			foreach my $v (@values) {
+				my $new	= $self->replace_blanks_in_node($blanks, $v);
+				next if (refaddr($new) == refaddr($v));
+				$v	= $new;
+				$changed++;
+			}
+			# A triple term that contained a blank node now contains a variable, so it
+			# has to be rebuilt as a pattern even if it was originally a ground triple.
+			return $changed ? Attean::TriplePattern->new(@values) : $node;
+		}
+		return $node;
+	}
+
+=item C<< replace_blanks_with_variables_in_triples ( \%blanks, \@triples ) >>
+
+For each of the triples in the supplied arrayref, replace (in-place) any
+blank nodes with fresh variables, using C<%blanks> as a cache of blank node
+label to variable mappings. Blank nodes nested inside a triple term are
+replaced at any depth. Returns the number of triples that were replaced.
+
+=cut
+
+	sub replace_blanks_with_variables_in_triples {
+		my $self	= shift;
+		my $blanks	= shift;
 		my $triples	= shift;
 		my $any_changed	= 0;
 		foreach my $i (0 .. $#{ $triples }) {
 			my $t	= $triples->[$i];
-			my @nodes	= $t->values;
-			my $changed	= 0;
-			foreach (@nodes) {
-				if ($_->does('Attean::API::Blank')) {
-					$changed++;
-					my $id	= $_->value;
-					unless (exists $blanks->{$id}) {
-						$blanks->{$id}	= Attean::Variable->new(value => $self->new_temporary('blank'));
-					}
-					$_	= $blanks->{$id};
-				} elsif ($_->does('Attean::API::TriplePattern')) {
-					my $tt	= [$_];
-					my $changed	= $self->replace_blanks_with_variables($blanks, $tt);
-					if ($changed) {
-						$_	= $tt->[0];
-					}
-				}
-			}
-			
-			if ($changed) {
-				$any_changed++;
-				my $new	= Attean::TriplePattern->new(@nodes);
-				$triples->[$i]	= $new;
-			}
+			my $new	= $self->replace_blanks_in_node($blanks, $t);
+			next if (refaddr($new) == refaddr($t));
+			$triples->[$i]	= $new;
+			$any_changed++;
 		}
 		return $any_changed;
 	}
