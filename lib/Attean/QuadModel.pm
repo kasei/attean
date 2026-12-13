@@ -126,7 +126,9 @@ Delegates to the underlying store if the store consumes Attean::API::CostPlanner
 		if ($self->store->does('Attean::API::PositionalTermAccessingQuadStore')) {
 			return $self->store->uniq_subjects();
 		}
-		return $self->SUPER::uniq_subjects();
+		# NOTE: not SUPER:: because it's not in @ISA, it's in the Attean::API::Model role,
+		# which is flattened into this class rather than inherited by it.
+		return $self->Attean::API::Model::uniq_subjects();
 	}
 
 	with 'Attean::API::Model';
@@ -150,7 +152,9 @@ package Attean::MutableQuadModel 0.042 {
 		if ($self->store->does('Attean::API::PositionalTermAccessingQuadStore')) {
 			return $self->store->uniq_subjects();
 		}
-		return $self->SUPER::uniq_subjects();
+		# NOTE: not SUPER:: because it's not in @ISA, it's in the Attean::API::Model role,
+		# which is flattened into this class rather than inherited by it.
+		return $self->Attean::API::Model::uniq_subjects();
 	}
 
 	with 'Attean::API::MutableModel';

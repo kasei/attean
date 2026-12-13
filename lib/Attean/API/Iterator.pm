@@ -26,6 +26,8 @@ This package also defines several type-specific iterator roles:
 
 =item * L<Attean::API::ResultIterator>
 
+=item * L<Attean::API::TermOrTripleIterator>
+
 =back
 
 These roles will automatically be applied to iterators during construction when appropriate.
@@ -132,6 +134,8 @@ package Attean::API::Iterator 0.042 {
 				$self->variables($vars);
 			} elsif ($check->('Attean::API::Term')) {
 				Moo::Role->apply_roles_to_object($self, 'Attean::API::TermIterator');
+			} elsif ($check->('Attean::API::TermOrTriple')) {
+				Moo::Role->apply_roles_to_object($self, 'Attean::API::TermOrTripleIterator');
 			} elsif ($check->('Attean::API::ResultOrTerm')) {
 				Moo::Role->apply_roles_to_object($self, 'Attean::API::ResultOrTermIterator');
 				$self->variables($args->{variables} || []);
@@ -489,6 +493,11 @@ package Attean::API::ResultIterator 0.042 {
 	with 'Attean::API::ResultOrTermIterator';
 }
 
+package Attean::API::TermOrTripleIterator 0.042 {
+	use Moo::Role;
+	with 'Attean::API::StringyItemIterator';
+}
+
 package Attean::API::TermIterator 0.042 {
 	use Moo::Role;
 	sub canonicalize {
@@ -528,6 +537,7 @@ Attean::API::MixedStatementIterator
 Attean::API::MixedPatternIterator
 Attean::API::ResultIterator
 Attean::API::TermIterator
+Attean::API::TermOrTripleIterator
 
 They provide the following methods:
 

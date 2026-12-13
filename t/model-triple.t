@@ -127,7 +127,7 @@ subtest 'MutableTripleModel' => sub {
 		note('objects() matching');
 		my $objects	= $model->objects();
 		does_ok($objects, 'Attean::API::Iterator');
-		is($objects->item_type, 'Attean::API::Term', 'expected item_type');
+		is($objects->item_type, 'Attean::API::TermOrTriple', 'expected item_type');
 		my $count	= 0;
 		while (my $obj = $objects->next) {
 			$count++;
@@ -285,7 +285,7 @@ subtest 'get objects' => sub {
 	my $model	= create_model(graphs => term_accessing_test_graphs());
 	
 	my $iter	= $model->uniq_objects;
-	ok($iter->does('Attean::API::TermIterator'));
+	ok($iter->does('Attean::API::TermOrTripleIterator'));
 	my @elements	= $iter->elements;
 	is(scalar(@elements), 2, 'object count');
 	my @values	= sort map { $_->value } @elements;
