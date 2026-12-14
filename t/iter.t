@@ -32,8 +32,9 @@ use Types::Standard qw(Int);
 	is($i->next, undef, 'eof');
 }
 
-{
+SKIP: {
 	note('ListIterator[Term != Triple]');
+	skip('ATTEAN_TYPECHECK required for type checking tests', 1) unless ($ENV{ATTEAN_TYPECHECK});
 	my $p	= Attean::IRI->new('http://example.org/p');
 	my $g	= Attean::IRI->new('http://example.org/g');
 	dies_ok {
@@ -41,8 +42,9 @@ use Types::Standard qw(Int);
 	};
 }
 
-{
+SKIP: {
 	note('ListIterator[Int != Triple]');
+	skip('ATTEAN_TYPECHECK required for type checking tests', 1) unless ($ENV{ATTEAN_TYPECHECK});
 	dies_ok {
 		my $i	= Attean::ListIterator->new(values => [1, 2, 3], item_type => 'Attean::API::Triple');
 	};
