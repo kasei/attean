@@ -7,7 +7,7 @@ AtteanX::Parser::NQuads - N-Quads Parser
 
 =head1 VERSION
 
-This document describes AtteanX::Parser::NQuads version 0.042
+This document describes AtteanX::Parser::NQuads version 0.043
 
 =head1 SYNOPSIS
 
@@ -48,7 +48,7 @@ the UTF-8 encoded byte string C<< $data >>.
 
 =cut
 
-package AtteanX::Parser::NQuads 0.042 {
+package AtteanX::Parser::NQuads 0.043 {
 	use utf8;
 	
 	use Attean;

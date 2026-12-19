@@ -36,8 +36,26 @@ my:project
 								my:v_0-026 , my:v_0-027 , my:v_0-028 , my:v_0-029 , my:v_0-030 ,
 								my:v_0-031 , my:v_0-032 , my:v_0-033 , my:v_0-034 , my:v_0-035 ,
 								my:v_0-036 , my:v_0-037 , my:v_0-038 , my:v_0-039 , my:v_0-040 ,
-								my:v_0-041 , my:v_0-042 ;
+								my:v_0-041 , my:v_0-042 , my:v_0-043 ;
 	.
+
+my:v_0-043
+	a					:Version ;
+	dc:issued			"2026-12-18"^^xsd:date ;
+	:revision			"0.043" ;
+	dcterms:replaces	my:v_0-042 ;
+	dcs:changeset [
+		dcs:item
+			[ a dcs:Addition ; rdfs:label "Add uniq_* positional accessors to Attean::API::Model." ],
+			[ a dcs:Update ; rdfs:label "Fix bug in QueryPlanner rewriting of blank nodes to variables." ],
+			[ a dcs:Update ; rdfs:label "Fix bugs in property path evaluation over triple term data." ],
+			[ a dcs:Update ; rdfs:label "Fix Attean::API::Model->objects accessor to correctly set the iterator term type to Attean::API::TermOrTriple." ],
+			[ a dcs:Update ; rdfs:label "Fix Attean::Algebra::Path->in_scope_variables to handle triple terms." ],
+			[ a dcs:Update ; rdfs:label "Make expensive type checking code conditional on ATTEAN_TYPECHECK environment variable." ],
+			[ a dcs:Update ; rdfs:label "Silence warning on type errors in Attean::API::QuadPattern->matches." ]
+	]
+	.
+
 
 my:v_0-042
 	a					:Version ;

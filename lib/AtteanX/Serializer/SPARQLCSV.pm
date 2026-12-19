@@ -4,7 +4,7 @@ AtteanX::Serializer::SPARQLCSV - SPARQL Results CSV Serializer
 
 =head1 VERSION
 
-This document describes AtteanX::Serializer::SPARQLCSV version 0.042
+This document describes AtteanX::Serializer::SPARQLCSV version 0.043
 
 =head1 SYNOPSIS
 
@@ -39,7 +39,7 @@ Returns the canonical IRI of this format.
 use v5.14;
 use warnings;
 
-package AtteanX::Serializer::SPARQLCSV 0.042 {
+package AtteanX::Serializer::SPARQLCSV 0.043 {
 	use Moo;
 	use Types::Standard qw(Str ArrayRef);
 	use Encode qw(encode);
